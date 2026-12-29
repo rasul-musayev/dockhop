@@ -1,0 +1,24 @@
+# Pitfalls with a remote daemon
+
+dockhop only changes *how* your local Docker CLI reaches the remote daemon (a local endpoint instead of an `ssh://` dial per request). The Docker client behaves exactly as if it were talking to a daemon on another machine — because it is. These behaviours surprise people:
+
+## Paths, ports and data are on the remote host
+
+- **Bind mounts refer to the remote filesystem.** `docker run -v ./app:/app` or `-v /srv/data:/data` resolves on the remote host, not on your laptop. The path must exist on the remote; relative paths are relative to the remote process's working directory (normally the SSH user's home), not your local shell's directory.
+- **Published ports (`-p 8080:80`) open on the remote host**, not locally. You reach them at the remote's IP/DNS name (subject to the remote firewall). To open them on your machine you need your own SSH tunnel (`ssh -L`) or VPN.
+- **Build context is uploaded to the remote daemon.** `docker build .` sends the local context over the SSH connection every time unless the daemon has a cache hit — the build runs on the remote host, and `COPY` reads from the uploaded context. `.dockerignore` matters more on a slow link.
+- **`docker cp`, volumes, images, containers and networks live on the remote.** `docker cp ./file container:/x` copies *from your machine* into the remote container (the CLI reads the local file and streams it), but `docker cp container:/x .` writes into your local directory. Named volumes and bind mounts are remote storage; backups and cleanup happen on the remote.
+- **`docker login` credentials** are stored by the client on your machine; registry pushes/pulls go from the remote daemon, so the remote host needs network access to the registry. (Windows `docker login` over Win32-OpenSSH has its own known issue in native `ssh://` mode — see docker/cli #4353; dockhop avoids the per-call SSH spawn, but registry auth is still the remote daemon's job.)
+
+## Connection behaviour
+
+- **In-flight commands fail when the connection drops.** The SSH connection carries every stream. On a keepalive failure or I/O error the connection is marked dead; streams already open get EOF/reset. The CLI reports an error, or retries per command. dockhop does not replay a request that was already sent.
+  - The next request redials transparently (with backoff 250ms → 5s, reset on success). `dockhop status` shows `ssh.connected`, `ssh.last_error` and `ssh.reconnects`.
+- **Recovery after suspend or a VPN switch takes up to ~25 s.** Keepalive is sent every `--keepalive` (default 15s) with a 10s reply timeout before a silent drop is declared; a half-open TCP connection is detected on that timeout or on the first failed I/O. A new command issued before that may fail once; the following one reconnects. Lower `--keepalive` if you switch networks often.
+- **`MaxSessions 10` (OpenSSH default).** Each concurrent Docker connection is one SSH session channel. Compose and Buildx open several connections at once; beyond the remote sshd's `MaxSessions`, channel opens are refused. dockhop retries for about 2 s (50ms × 40) and then closes the connection with a log line suggesting `MaxSessions` in `sshd_config`. Raise `MaxSessions` on the remote, or lower `--max-conns` (default 64) to a value your sshd allows.
+- **Local connection cap.** `--max-conns` (default 64) bounds simultaneous proxied connections. Connections over the cap wait up to 2 s for a slot, then are closed. Control requests (`/_dockhop/status`, `/_dockhop/shutdown`) bypass the cap.
+- **Half-close on hijacked streams (`attach`, `exec -it`, `build` output).** The proxy propagates EOF in each direction independently (closing the session's stdin sends channel EOF while output keeps flowing). Interaction with a real remote `docker system dial-stdio` was not tested in this release; the tests used the in-process SSH server and mock API.
+- **No ProxyJump.** If `ssh -G <host>` shows a `ProxyJump` or `ProxyCommand`, `up` refuses. Reach the host directly or through a tunnel you manage, and drop the ProxyJump entry for that alias.
+- **Endpoint is per state directory, not per host.** One daemon serves one host per state directory. `up --host other` while a daemon runs is refused (`run 'dockhop down' first`); use `--state-dir` (or `--listen`) for a second host.
+- **Changed flags need a restart.** `up` against a healthy daemon for the same host and endpoint prints the endpoint and exits 0 without restarting, so changed `--max-conns`, `--keepalive`, `--identity` etc. only take effect after `dockhop down` then `dockhop up`.
+- **The daemon must keep running.** `dockhop serve` is a background process started by `up`; if it is killed (reboot, task manager), `status` reports stale state and the next `up` starts it again. It does not auto-start at login in v0.1.

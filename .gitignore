@@ -1,0 +1,12 @@
+# Build outputs
+/dockhop
+/dockhop.exe
+dist/
+*.test
+
+# Coverage
+coverage.out
+coverage.html
+*.coverprofile
+
+# Team workspace and benchmark output
