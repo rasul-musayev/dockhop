@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -589,6 +590,20 @@ func readHTTPResponseRaw(br *bufio.Reader) (*rawResponse, error) {
 		}
 		k, v, _ := strings.Cut(l, ":")
 		hdr[strings.ToLower(strings.TrimSpace(k))] = strings.TrimSpace(v)
+	}
+	// With Content-Length, stop after the body: do not wait for EOF, which
+	// would depend on a half-close FIN arriving (Windows AF_UNIX occasionally
+	// loses it).
+	if cl := hdr["content-length"]; cl != "" {
+		n, cerr := strconv.Atoi(cl)
+		if cerr != nil || n < 0 {
+			return nil, fmt.Errorf("bad Content-Length %q", cl)
+		}
+		body := make([]byte, n)
+		if _, err := io.ReadFull(br, body); err != nil {
+			return nil, err
+		}
+		return &rawResponse{code: code, header: hdr, body: body}, nil
 	}
 	body, err := io.ReadAll(br)
 	if err != nil {

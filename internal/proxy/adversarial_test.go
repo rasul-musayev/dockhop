@@ -152,9 +152,9 @@ func TestEmptyMalformedAndEarlyCloseConnections(t *testing.T) {
 	io.WriteString(c3, "GARBAGE-LINE\r\n\r\n")
 	c3.(interface{ CloseWrite() error }).CloseWrite()
 	c3.SetReadDeadline(time.Now().Add(4 * time.Second))
-	out, _ := io.ReadAll(c3)
-	if !strings.Contains(string(out), "400 Bad Request") {
-		t.Errorf("malformed forward response = %q", out)
+	resp, rerr := readHTTPResponseRaw(bufio.NewReader(c3))
+	if rerr != nil || resp.code != 400 {
+		t.Errorf("malformed forward response = %+v err=%v, want 400 from remote", resp, rerr)
 	}
 	select {
 	case got := <-remoteGot:
