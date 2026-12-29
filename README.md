@@ -219,16 +219,31 @@ Contents:
 
 **Mechanism.** One SSH handshake is paid at `up`. Each new HTTP connection from the Docker CLI opens one SSH session channel on the existing connection (≈ one round trip, no local process spawn) and runs `docker system dial-stdio` remotely.
 
-**Measured (Go benchmark only).** `BenchmarkOpenOverSSH` opens one proxied stream against the in-process test SSH server (no TCP dial, no real host):
+**Measured — proxy in-process (Go benchmarks).** Against the in-process test SSH server (real SSH channels, no OS processes, Windows named pipe):
 
 ```
-go test -bench BenchmarkOpenOverSSH -benchtime 50x -run '^$' ./internal/sshx
-BenchmarkOpenOverSSH-8   50   249218 ns/op      (QA run on this i5-1135G7)
+go test ./internal/proxy -run '^$' -bench 'BenchmarkProxy' -benchtime=200x -benchmem
+BenchmarkProxyLatencySequential-8   200   386488 ns/op   171500 B/op   390 allocs/op
+BenchmarkProxyConcurrent-8          200   477778 ns/op   173771 B/op   394 allocs/op
+BenchmarkProxyStreamThroughput-8    200  8076335 ns/op  259.67 MB/s   3995057 B/op  1508 allocs/op
 ```
 
-The build report recorded 218 682 ns/op for the same benchmark, and a prior QA run 1 383 188 ns/op — the VM is noisy, so treat this as **~0.25–1.4 ms per stream open, one benchmark, not an end-to-end measurement**.
+`BenchmarkOpenOverSSH` (one proxied stream open) measured 218 682–1 383 188 ns/op across noisy VM runs. Treat these as **0.2–1.4 ms per stream open and 260–280 MB/s for the byte pump**, not end-to-end numbers.
 
-**End-to-end speedups are not yet measured: they need a reachable SSH host.** The numbers below are **targets** from research, not results:
+**Measured — real SSH host, local loopback rig (2026-12-29).** Windows 11 client (i5-1135G7), Go 1.27.5, Docker CLI 29.2.1; remote `dockhop-remote` = `docker:dind` container (dockerd 29.10.2) with OpenSSH 10.6p2 on `127.0.0.1:2222`. **RTT ≈ 0: this measures proxy overhead, not WAN latency.**
+
+| Scenario (canonical run, N as noted) | native `ssh://` | dockhop | dockhop gain |
+| --- | --- | --- | ---: |
+| sequential `docker ps`, N=50 | p50 128.9 / p90 176.5 / p99 223.0 ms | p50 54.1 / p90 64.2 / p99 74.4 ms | 2.4× p50, 2.8× p90, 3.0× p99 |
+| 20 parallel `docker ps`, 3 rounds | median 1353 ms (0/60 failed) | median 718 ms (0/60 failed) | 1.9× |
+| `docker run --rm busybox true` ×10 | p50 610 ms / p90 775 ms | p50 370 ms / p90 397 ms | 1.65× p50 |
+| stream 5 MB (`head -c 5000000 /dev/zero`, includes container start) | p50 831 ms ≈ 5.7 MiB/s | p50 527 ms ≈ 9.1 MiB/s | 1.6× |
+| reconnect after sshd restart (300 ms outage included) | 519 ms, 2 attempts (first: connection closed) | 862 ms, 1 attempt, `reconnects` 0→1 | 0.60× |
+| `docker context ls` ×10 (client-side, no daemon traffic) | p50 34 ms | p50 39 ms | ≈ parity |
+
+Across 8 native Windows runs that day the sequential p50 was 118–215 ms for `ssh://` and 52–109 ms for dockhop; the other sections were qualitatively the same every run, and dockhop's reconnect after the sshd restart was 853–900 ms in all of them. Full raw numbers, method and caveats: [bench/README.md](bench/README.md) and [bench/results/2026-12-29-local-rig.json](bench/results/2026-12-29-local-rig.json).
+
+The numbers below are **targets** from research, not results (only loopback has been measured; a WAN host has not):
 
 | Scenario | Comparison | Target (p50 of 20 `docker ps`, LAN RTT 1–5 ms) |
 |---|---|---|
@@ -238,17 +253,20 @@ The build report recorded 218 682 ns/op for the same benchmark, and a prior QA r
 | Extra HTTP connection in one process (Compose/Buildx) | per new connection | ≤ 10 ms added |
 | Recovery after sleep / network drop | native hang until `ssh -O exit` | first command succeeds ≤ 2 s, no manual step |
 
-**Measure it yourself** (requires non-interactive SSH auth to the host, `docker` on PATH, a built `dockhop`; 20 iterations per scenario by default, writes one JSON object per scenario `{scenario,n,p50_ms,p90_ms,os,client_version,remote,dockhop_version}`):
+**Measure it yourself** (requires non-interactive SSH auth to the host, `docker` on PATH, a built `dockhop`; writes JSON reports to `.team/bench/`):
 
 ```powershell
-.\scripts\bench.ps1 <ssh-host> [count] [-Dockhop <path>] [-OutDir <dir>]   # default out: .team/bench/
+.\scripts\bench.ps1  <ssh-host> [count] [-Dockhop <path>] [-OutDir <dir>]
+.\scripts\stress.ps1 <ssh-host> [count] [-RigContainer <name>] [-SkipContext]
 ```
 
 ```sh
-scripts/bench.sh <ssh-host> [count] [out-dir]                             # default out: .team/bench/
+scripts/bench.sh  <ssh-host> [count] [out-dir]
+scripts/stress.sh <ssh-host> [count] [out-dir]    # RIG_CONTAINER=<name> enables the reconnect section
+scripts/remote-rig.sh up|down                     # throwaway docker:dind + sshd rig on 127.0.0.1:2222
 ```
 
-If docker, dockhop or the host is unavailable the script prints `not run: <reason>` and exits 2. On the build machine both scripts were exercised only in their "not run" paths (`bench.sh` was not run at all); neither has a real-host run yet.
+`bench.*` measures sequential `docker ps` per side (default 20 samples; the runs above used 50). `stress.*` (default 50 samples) measures sequential latency (p50/p90/p99), 20 parallel `docker ps`, `docker run --rm busybox true` ×10, a 5 MB stream, reconnect after an sshd restart (needs `-RigContainer` / `RIG_CONTAINER`, kills and restarts sshd inside that container) and `docker context ls`. Any section that cannot run is recorded as `{"status":"not run","reason":...}` instead of invented data. `remote-rig.sh` creates/removes a `docker:dind` container with an OpenSSH server, a throwaway key in `~/.ssh`, a managed `~/.ssh/config` block and all host key types in `known_hosts`; it was syntax-checked and helper-tested in busybox, not yet run end-to-end on a clean machine. `stress.sh` has been run end-to-end only under Git Bash on Windows (its absolute times are inflated by MSYS forks; the Linux/macOS path is untested). Neither stress script stops a daemon that was already running before it started.
 
 ## Comparison
 
@@ -290,16 +308,18 @@ dockhop stores no secrets: `config.json` holds paths and flags only, the state d
 
 ## Status / limitations (v0.1) — known gaps
 
-**Verified in this release** (Windows 11, Go 1.27.5, Docker CLI 29.2.1): 70 tests + 1 benchmark green, `go vet` clean, `govulncheck` reports no vulnerabilities, cross-builds for `linux/amd64` and `darwin/arm64`, and the real Docker CLI talking to the endpoint through the in-process SSH test server over both the default named pipe and an opt-in unix socket.
+**Verified in this release** (Windows 11, Go 1.27.5, Docker CLI 29.2.1): 74 tests + 4 benchmarks green in ~10 s (`go test ./...`), `go vet` clean, `govulncheck` reports no vulnerabilities, cross-builds for `linux/amd64` and `darwin/arm64`, the real Docker CLI talking to the endpoint through the in-process SSH test server over both the default named pipe and an opt-in unix socket, and — on 2026-12-29 — the real host runs in the Performance section against `docker:dind` + OpenSSH 10.6p2 on a loopback rig (50 sequential `docker ps`, 20 parallel, `docker run`, 5 MB stream, sshd-restart reconnect). Keepalive/reconnect, `MaxSessions` back-pressure and all stress tests were exercised against a real `sshd` there.
 
 **Not verified or not implemented — read before relying on it:**
 
 | Gap | What it means today |
 | --- | --- |
-| End-to-end performance unmeasured | No reachable SSH host was available on the build machine. Only the in-process Go benchmark exists (≈0.22–0.25 ms per stream open, noisy VM); the speed table above is **targets**. Run `scripts/bench.ps1 <host>` / `scripts/bench.sh <host>` against a real host before quoting any speedup. |
-| Real remote sshd untested | Keepalive, reconnect, `MaxSessions` throttling and rootless Docker were exercised against the in-process test SSH server only, not a real `sshd`. |
+| Host key type mismatch is a false "changed" error | Verified 2026-12-29: if `known_hosts` has only one host key type (what a normal interactive `ssh` login adds), dockhop's handshake can negotiate a different type the server offers (in the rig: `ecdsa-sha2-nistp256`) and fails fatally with `host key … changed: got ecdsa-sha2-nistp256 …, known_hosts has ssh-ed25519 …` — two different valid keys, not a MITM. Workaround: add every host key type, e.g. `ssh-keyscan -p 2222 127.0.0.1 >> ~/.ssh/known_hosts` (what `scripts/remote-rig.sh` does). |
+| Only a loopback rig has been measured | Real host + real `sshd` were tested only on `127.0.0.1` (RTT ≈ 0, local Docker Desktop, Windows 11 client). No WAN host, no Linux/macOS client run, no rootless Docker on a real host. With sshd at its default `MaxSessions 10`, 20 parallel `docker ps` still all succeeded (channel opens are retried; the cap costs latency, not errors). |
+| Reconnect is not faster than `ssh` on loopback | After an sshd restart dockhop recovered in 0.85–0.9 s (one reconnect) vs 0.49–0.55 s for a fresh `ssh://` login; both needed no manual step. On a WAN link the comparison is untested. |
+| `remote-rig.sh` not run end-to-end | `scripts/remote-rig.sh` was syntax-checked (`sh -n`), and its `awk`/`known_hosts` helpers were run in busybox, but the script has not provisioned a rig from scratch on a clean machine. The rig used here was created manually. |
 | `-race` not run | The build host has no cgo/gcc toolchain. |
-| Linux/macOS not executed | Those targets are cross-compiled and vetted only. Unix `0700`/`0600` permission assertions are skipped on Windows. |
+| Linux/macOS not executed | Those targets are cross-compiled and vetted only. Unix `0700`/`0600` permission assertions are skipped on Windows; `scripts/stress.sh` was run end-to-end only under Git Bash (MSYS forks inflate its absolute times), never on Linux/macOS. |
 | ssh config host-key options not read | `StrictHostKeyChecking` and `UserKnownHostsFile` from `~/.ssh/config` are ignored; dockhop checks `--known-hosts` strictly (see [docs/security.md](docs/security.md)). |
 | Windows AF_UNIX path limit | The 108-byte path limit was not exercised; the named pipe is the default and the only endpoint verified with the real Docker CLI on Windows. |
 | Corrupt `daemon.json` | `status` and `down` exit 1 and leave the file in place; delete it manually (see Troubleshooting). |

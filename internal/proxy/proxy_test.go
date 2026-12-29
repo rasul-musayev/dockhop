@@ -78,7 +78,7 @@ func (o *fakeOpener) Calls() int {
 }
 
 type testEnv struct {
-	t        *testing.T
+	t        testing.TB
 	endpoint string
 	proxy    *Proxy
 	cancel   context.CancelFunc

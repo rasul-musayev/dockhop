@@ -1,0 +1,417 @@
+{
+    "schema":  "dockhop-bench-result/1",
+    "date_utc":  "2026-12-29",
+    "environment":  {
+                        "client":  "Windows 11 (NT 10.0.26300), 11th Gen Intel Core i5-1135G7 @ 2.40GHz, 8 logical CPUs",
+                        "go":  "go1.27.5 windows/amd64",
+                        "docker_client":  "29.2.1",
+                        "docker_server":  "29.10.2 (API 1.57)",
+                        "remote":  "dockhop-remote: docker:dind container, dockerd 29.10.2 + OpenSSH_10.6p2, published on 127.0.0.1:2222",
+                        "network":  "loopback 127.0.0.1 (RTT ~0). Measures dockhop proxy overhead, not WAN latency.",
+                        "dockhop":  "dev build (windows/amd64)",
+                        "note":  "Runs interleaved on one laptop while other work was running; machine noise is visible in the spread."
+                    },
+    "inprocess_benchmarks":  {
+                                 "command":  "go test ./internal/proxy -run \u0027^$\u0027 -bench \u0027BenchmarkProxy\u0027 -benchtime=200x -benchmem -count=1",
+                                 "benchmarks":  [
+                                                    {
+                                                        "name":  "BenchmarkProxyLatencySequential",
+                                                        "ns_per_op":  386488,
+                                                        "earlier_run_ns_per_op":  365088
+                                                    },
+                                                    {
+                                                        "name":  "BenchmarkProxyConcurrent",
+                                                        "ns_per_op":  477778,
+                                                        "earlier_run_ns_per_op":  625886
+                                                    },
+                                                    {
+                                                        "name":  "BenchmarkProxyStreamThroughput",
+                                                        "ns_per_op":  8076335,
+                                                        "mb_per_s":  259.67,
+                                                        "earlier_run_mb_per_s":  280.6
+                                                    }
+                                                ]
+                             },
+    "bench_ps1":  [
+                      {
+                          "run":  "2026-12-29T08:48:32Z",
+                          "ssh":  {
+                                      "scenario":  "ssh",
+                                      "n":  50,
+                                      "p50_ms":  125.735,
+                                      "p90_ms":  137.312,
+                                      "os":  "Microsoft Windows NT 10.0.26300.0",
+                                      "client_version":  "29.2.1",
+                                      "remote":  "dockhop-remote (docker server 29.10.2)",
+                                      "dockhop_version":  "dockhop dev windows/amd64"
+                                  },
+                          "dockhop":  {
+                                          "scenario":  "dockhop",
+                                          "n":  50,
+                                          "p50_ms":  53.702,
+                                          "p90_ms":  61.026,
+                                          "os":  "Microsoft Windows NT 10.0.26300.0",
+                                          "client_version":  "29.2.1",
+                                          "remote":  "dockhop-remote (docker server 29.10.2)",
+                                          "dockhop_version":  "dockhop dev windows/amd64"
+                                      }
+                      },
+                      {
+                          "run":  "2026-12-29T08:55:04Z",
+                          "ssh":  {
+                                      "scenario":  "ssh",
+                                      "n":  50,
+                                      "p50_ms":  136.555,
+                                      "p90_ms":  179.022,
+                                      "os":  "Microsoft Windows NT 10.0.26300.0",
+                                      "client_version":  "29.2.1",
+                                      "remote":  "dockhop-remote (docker server 29.10.2)",
+                                      "dockhop_version":  "dockhop dev windows/amd64"
+                                  },
+                          "dockhop":  {
+                                          "scenario":  "dockhop",
+                                          "n":  50,
+                                          "p50_ms":  56.076,
+                                          "p90_ms":  63.422,
+                                          "os":  "Microsoft Windows NT 10.0.26300.0",
+                                          "client_version":  "29.2.1",
+                                          "remote":  "dockhop-remote (docker server 29.10.2)",
+                                          "dockhop_version":  "dockhop dev windows/amd64"
+                                      }
+                      }
+                  ],
+    "stress_ps1":  {
+                       "tool":  "stress.ps1",
+                       "date_utc":  "2026-12-29T08:56:12Z",
+                       "os":  "Microsoft Windows NT 10.0.26300.0",
+                       "client":  "29.2.1",
+                       "remote":  "dockhop-remote (docker server 29.10.2)",
+                       "dockhop":  "dockhop dev windows/amd64",
+                       "count":  50,
+                       "parallel_jobs":  20,
+                       "dockhop_endpoint":  "npipe:////./pipe/dockhop",
+                       "sequential_docker_ps":  {
+                                                    "ssh":  {
+                                                                "n":  50,
+                                                                "failed":  0,
+                                                                "min_ms":  114.67,
+                                                                "p50_ms":  128.86,
+                                                                "p90_ms":  176.52,
+                                                                "p99_ms":  222.98,
+                                                                "max_ms":  222.98,
+                                                                "mean_ms":  139.57,
+                                                                "samples":  [
+                                                                                114.67,
+                                                                                114.99,
+                                                                                115.41,
+                                                                                116.17,
+                                                                                116.72,
+                                                                                117.6,
+                                                                                117.81,
+                                                                                119.97,
+                                                                                120.33,
+                                                                                120.94,
+                                                                                121.45,
+                                                                                122.25,
+                                                                                122.41,
+                                                                                122.56,
+                                                                                122.78,
+                                                                                123.83,
+                                                                                124.34,
+                                                                                124.6,
+                                                                                125.67,
+                                                                                126.18,
+                                                                                127.04,
+                                                                                127.34,
+                                                                                127.47,
+                                                                                128.03,
+                                                                                128.86,
+                                                                                128.91,
+                                                                                129.75,
+                                                                                129.82,
+                                                                                130.4,
+                                                                                132.08,
+                                                                                132.41,
+                                                                                132.64,
+                                                                                135.45,
+                                                                                136.22,
+                                                                                137.71,
+                                                                                140.67,
+                                                                                143.03,
+                                                                                143.94,
+                                                                                159.67,
+                                                                                166.63,
+                                                                                170.93,
+                                                                                170.96,
+                                                                                171.07,
+                                                                                175.98,
+                                                                                176.52,
+                                                                                180.6,
+                                                                                187.37,
+                                                                                194.75,
+                                                                                198.48,
+                                                                                222.98
+                                                                            ]
+                                                            },
+                                                    "dockhop":  {
+                                                                    "n":  50,
+                                                                    "failed":  0,
+                                                                    "min_ms":  50.66,
+                                                                    "p50_ms":  54.13,
+                                                                    "p90_ms":  64.15,
+                                                                    "p99_ms":  74.36,
+                                                                    "max_ms":  74.36,
+                                                                    "mean_ms":  56.06,
+                                                                    "samples":  [
+                                                                                    50.66,
+                                                                                    50.71,
+                                                                                    50.84,
+                                                                                    51.05,
+                                                                                    51.21,
+                                                                                    51.25,
+                                                                                    51.43,
+                                                                                    51.53,
+                                                                                    51.58,
+                                                                                    51.88,
+                                                                                    52.31,
+                                                                                    52.45,
+                                                                                    52.62,
+                                                                                    52.72,
+                                                                                    52.88,
+                                                                                    52.89,
+                                                                                    53.31,
+                                                                                    53.37,
+                                                                                    53.42,
+                                                                                    53.5,
+                                                                                    53.65,
+                                                                                    53.75,
+                                                                                    53.83,
+                                                                                    53.87,
+                                                                                    54.13,
+                                                                                    54.53,
+                                                                                    54.57,
+                                                                                    54.74,
+                                                                                    54.84,
+                                                                                    55.13,
+                                                                                    55.71,
+                                                                                    56.28,
+                                                                                    56.5,
+                                                                                    56.63,
+                                                                                    56.9,
+                                                                                    56.9,
+                                                                                    56.95,
+                                                                                    57.02,
+                                                                                    58.35,
+                                                                                    58.39,
+                                                                                    58.43,
+                                                                                    58.51,
+                                                                                    58.88,
+                                                                                    60.25,
+                                                                                    64.15,
+                                                                                    64.5,
+                                                                                    65.06,
+                                                                                    71.01,
+                                                                                    73.38,
+                                                                                    74.36
+                                                                                ]
+                                                                }
+                                                },
+                       "parallel_docker_ps":  {
+                                                  "ssh":  {
+                                                              "jobs":  20,
+                                                              "rounds_ms":  [
+                                                                                1352.7,
+                                                                                1559.5,
+                                                                                1071.7
+                                                                            ],
+                                                              "median_ms":  1352.7,
+                                                              "warmup_ms":  1251.9,
+                                                              "warmup_failed":  0,
+                                                              "failed":  0,
+                                                              "first_error":  ""
+                                                          },
+                                                  "dockhop":  {
+                                                                  "jobs":  20,
+                                                                  "rounds_ms":  [
+                                                                                    799,
+                                                                                    717.7,
+                                                                                    579.9
+                                                                                ],
+                                                                  "median_ms":  717.7,
+                                                                  "warmup_ms":  689.5,
+                                                                  "warmup_failed":  0,
+                                                                  "failed":  0,
+                                                                  "first_error":  ""
+                                                              }
+                                              },
+                       "run_true_x10":  {
+                                            "ssh":  {
+                                                        "n":  10,
+                                                        "failed":  0,
+                                                        "min_ms":  558.14,
+                                                        "p50_ms":  610.31,
+                                                        "p90_ms":  775.06,
+                                                        "p99_ms":  853.45,
+                                                        "max_ms":  853.45,
+                                                        "mean_ms":  643.05,
+                                                        "samples":  [
+                                                                        558.14,
+                                                                        563.59,
+                                                                        566.57,
+                                                                        575.83,
+                                                                        610.31,
+                                                                        631.83,
+                                                                        647.3,
+                                                                        648.38,
+                                                                        775.06,
+                                                                        853.45
+                                                                    ]
+                                                    },
+                                            "dockhop":  {
+                                                            "n":  10,
+                                                            "failed":  0,
+                                                            "min_ms":  354.47,
+                                                            "p50_ms":  370.43,
+                                                            "p90_ms":  396.64,
+                                                            "p99_ms":  398.84,
+                                                            "max_ms":  398.84,
+                                                            "mean_ms":  375.3,
+                                                            "samples":  [
+                                                                            354.47,
+                                                                            360.68,
+                                                                            360.77,
+                                                                            363.18,
+                                                                            370.43,
+                                                                            380.44,
+                                                                            381.71,
+                                                                            385.79,
+                                                                            396.64,
+                                                                            398.84
+                                                                        ]
+                                                        }
+                                        },
+                       "stream_5mb":  {
+                                          "ssh":  {
+                                                      "n":  3,
+                                                      "failed":  0,
+                                                      "min_ms":  705.85,
+                                                      "p50_ms":  831.13,
+                                                      "p90_ms":  849.72,
+                                                      "p99_ms":  849.72,
+                                                      "max_ms":  849.72,
+                                                      "mean_ms":  795.57,
+                                                      "samples":  [
+                                                                      705.85,
+                                                                      831.13,
+                                                                      849.72
+                                                                  ],
+                                                      "bytes_expected":  5000000,
+                                                      "mb_per_s":  [
+                                                                       5.6,
+                                                                       5.7,
+                                                                       6.8
+                                                                   ]
+                                                  },
+                                          "dockhop":  {
+                                                          "n":  3,
+                                                          "failed":  0,
+                                                          "min_ms":  462.73,
+                                                          "p50_ms":  526.86,
+                                                          "p90_ms":  605.2,
+                                                          "p99_ms":  605.2,
+                                                          "max_ms":  605.2,
+                                                          "mean_ms":  531.6,
+                                                          "samples":  [
+                                                                          462.73,
+                                                                          526.86,
+                                                                          605.2
+                                                                      ],
+                                                          "bytes_expected":  5000000,
+                                                          "mb_per_s":  [
+                                                                           9.1,
+                                                                           7.9,
+                                                                           10.3
+                                                                       ]
+                                                      }
+                                      },
+                       "reconnect":  {
+                                         "dockhop":  {
+                                                         "recovered":  true,
+                                                         "ms":  861.5,
+                                                         "attempts":  1,
+                                                         "first_error":  "",
+                                                         "reconnects_before":  0,
+                                                         "reconnects_after":  1
+                                                     },
+                                         "ssh":  {
+                                                     "recovered":  true,
+                                                     "ms":  518.9,
+                                                     "attempts":  2,
+                                                     "first_error":  "System.Management.Automation.RemoteException"
+                                                 }
+                                     },
+                       "context_ls":  {
+                                          "ssh":  {
+                                                      "n":  10,
+                                                      "failed":  0,
+                                                      "min_ms":  33.05,
+                                                      "p50_ms":  34.25,
+                                                      "p90_ms":  36.3,
+                                                      "p99_ms":  37.21,
+                                                      "max_ms":  37.21,
+                                                      "mean_ms":  34.66,
+                                                      "samples":  [
+                                                                      33.05,
+                                                                      33.25,
+                                                                      33.31,
+                                                                      33.84,
+                                                                      34.25,
+                                                                      34.65,
+                                                                      34.98,
+                                                                      35.71,
+                                                                      36.3,
+                                                                      37.21
+                                                                  ]
+                                                  },
+                                          "dockhop":  {
+                                                          "n":  10,
+                                                          "failed":  0,
+                                                          "min_ms":  32.48,
+                                                          "p50_ms":  38.55,
+                                                          "p90_ms":  47.64,
+                                                          "p99_ms":  49.55,
+                                                          "max_ms":  49.55,
+                                                          "mean_ms":  40.25,
+                                                          "samples":  [
+                                                                          32.48,
+                                                                          35.04,
+                                                                          35.64,
+                                                                          36.27,
+                                                                          38.55,
+                                                                          40.51,
+                                                                          41.77,
+                                                                          45.09,
+                                                                          47.64,
+                                                                          49.55
+                                                                      ]
+                                                      }
+                                      },
+                       "finished_utc":  "2026-12-29T08:56:49Z"
+                   },
+    "stress_ps1_spread":  {
+                              "runs":  8,
+                              "seq_ssh_p50_ms":  [
+                                                     118.01,
+                                                     214.6
+                                                 ],
+                              "seq_dockhop_p50_ms":  [
+                                                         51.91,
+                                                         109
+                                                     ]
+                          },
+    "notes":  [
+                  "stress_ps1.reconnect.ssh.first_error in the canonical run is PowerShell 5.1 ErrorRecord noise; later runs recorded the real message: Connection closed by 127.0.0.1 port 2222",
+                  "stress_ps1 is the native Windows run of 2026-12-29T08:56:12Z (scripts/stress.ps1 dockhop-remote 50 -RigContainer dockhop-remote). Rig sshd was OpenSSH_10.6p2 with default MaxSessions 10 for that run; the live rig was later raised to MaxSessions 64 (scripts/remote-rig.sh sets it).",
+                  "Loopback 127.0.0.1: measures proxy overhead, not WAN. The laptop ran other work during runs; see stress_ps1_spread for the range across native runs."
+              ]
+}
