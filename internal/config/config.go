@@ -72,23 +72,30 @@ type Overrides struct {
 
 // StateDir returns the per-user state directory for the given platform.
 func StateDir(goos string, getenv func(string) string) string {
+	// Join with the target platform's separator, not the host's: the tests
+	// (and any cross-platform caller) evaluate other GOOS values from any host.
 	if goos == "windows" {
-		if v := getenv("LOCALAPPDATA"); v != "" {
-			return filepath.Join(v, "dockhop")
+		base := getenv("LOCALAPPDATA")
+		if base == "" {
+			if v := getenv("USERPROFILE"); v != "" {
+				base = strings.TrimRight(v, `\/`) + `\AppData\Local`
+			}
 		}
-		if v := getenv("USERPROFILE"); v != "" {
-			return filepath.Join(v, "AppData", "Local", "dockhop")
+		if base == "" {
+			return "dockhop"
 		}
-		return "dockhop"
+		return strings.TrimRight(base, `\/`) + `\dockhop`
 	}
+	join := func(parts ...string) string { return strings.Join(parts, "/") }
+	clean := func(p string) string { return strings.TrimRight(p, "/") }
 	if v := getenv("XDG_STATE_HOME"); v != "" {
-		return filepath.Join(v, "dockhop")
+		return join(clean(v), "dockhop")
 	}
 	home := getenv("HOME")
 	if home == "" {
 		home = "."
 	}
-	return filepath.Join(home, ".local", "state", "dockhop")
+	return join(clean(home), ".local", "state", "dockhop")
 }
 
 // DefaultListen returns the default local endpoint URL for the platform.

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -87,17 +88,30 @@ type testEnv struct {
 	opener   *fakeOpener
 }
 
+// shortTempDir returns a short temporary directory for unix sockets.
+// t.TempDir() embeds the test name and on macOS exceeds the 104-byte
+// sun_path limit (bind: invalid argument).
+func shortTempDir(tb testing.TB) string {
+	tb.Helper()
+	dir, err := os.MkdirTemp("", "dh")
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() { os.RemoveAll(dir) })
+	return dir
+}
+
 // startProxy starts a proxy on a unix endpoint in a temp dir.
 func startProxy(t *testing.T, serve func(net.Conn), tweak func(*Proxy)) *testEnv {
 	t.Helper()
-	return startProxyOn(t, Endpoint{Proto: "unix", Addr: filepath.Join(t.TempDir(), "docker.sock")}, serve, tweak)
+	return startProxyOn(t, Endpoint{Proto: "unix", Addr: filepath.Join(shortTempDir(t), "docker.sock")}, serve, tweak)
 }
 
 // startProxyOn starts a proxy on the given endpoint, backed by a remote
 // listener that serves each opened stream with serve.
 func startProxyOn(t *testing.T, ep Endpoint, serve func(net.Conn), tweak func(*Proxy)) *testEnv {
 	t.Helper()
-	remoteLn, err := net.Listen("unix", filepath.Join(t.TempDir(), "remote.sock"))
+	remoteLn, err := net.Listen("unix", filepath.Join(shortTempDir(t), "remote.sock"))
 	if err != nil {
 		t.Fatalf("remote listen: %v", err)
 	}
@@ -536,7 +550,7 @@ func TestCtxCancelClosesListenerAndActiveConns(t *testing.T) {
 
 func TestListenBusyAndStale(t *testing.T) {
 	// A live endpoint must not be stolen.
-	dir := t.TempDir()
+	dir := shortTempDir(t)
 	ep := Endpoint{Proto: "unix", Addr: filepath.Join(dir, "d.sock")}
 	ep.URL = "unix://" + filepath.ToSlash(ep.Addr)
 	ln, err := Listen(ep)

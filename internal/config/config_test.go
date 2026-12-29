@@ -21,11 +21,17 @@ func TestStateDir(t *testing.T) {
 	if got := StateDir("windows", env(map[string]string{"LOCALAPPDATA": `C:\Users\u\AppData\Local`})); got != `C:\Users\u\AppData\Local\dockhop` {
 		t.Errorf("windows state dir = %q", got)
 	}
-	if got := StateDir("linux", env(map[string]string{"HOME": "/home/u"})); got != filepath.Join("/home/u", ".local", "state", "dockhop") {
+	if got := StateDir("windows", env(map[string]string{"USERPROFILE": `C:\Users\u`})); got != `C:\Users\u\AppData\Local\dockhop` {
+		t.Errorf("windows fallback state dir = %q", got)
+	}
+	if got := StateDir("linux", env(map[string]string{"HOME": "/home/u"})); got != "/home/u/.local/state/dockhop" {
 		t.Errorf("linux state dir = %q", got)
 	}
-	if got := StateDir("linux", env(map[string]string{"HOME": "/home/u", "XDG_STATE_HOME": "/x"})); got != filepath.Join("/x", "dockhop") {
+	if got := StateDir("linux", env(map[string]string{"HOME": "/home/u", "XDG_STATE_HOME": "/x"})); got != "/x/dockhop" {
 		t.Errorf("xdg state dir = %q", got)
+	}
+	if got := StateDir("darwin", env(map[string]string{"HOME": "/Users/u/", "XDG_STATE_HOME": "/x"})); got != "/x/dockhop" {
+		t.Errorf("darwin xdg state dir = %q", got)
 	}
 }
 
