@@ -288,18 +288,26 @@ dockhop stores no secrets: `config.json` holds paths and flags only, the state d
 | `daemon.json: invalid character …` from `status`/`down` (exit 1) | Corrupt `daemon.json` (e.g. power loss mid-write). Known limitation: dockhop leaves the file in place. Stop any `dockhop` process, delete `<state-dir>\daemon.json` and the socket file, then `dockhop up`. |
 | `up` after changing flags while a daemon is healthy | Known v0.1 behaviour: `up` for the same host/endpoint reports success without restarting, so changed flags (e.g. `--max-conns`, `--keepalive`) take effect only after `dockhop down` and `dockhop up`. |
 
-## Status / limitations (v0.1)
+## Status / limitations (v0.1) — known gaps
 
-- **No ProxyJump / ProxyCommand** (fatally rejected at `up`; use a tunnel in front).
-- **No password or keyboard-interactive auth**, no passphrase prompts.
-- **One host per state directory**; no profiles or multi-host config.
-- **No real-remote benchmark yet** — end-to-end performance is unmeasured; only the in-process Go benchmark exists.
-- **`-race` not run** (no cgo/gcc on the build host) and **no Linux/macOS test execution** — those targets are cross-compiled and vetted only.
-- **Windows AF_UNIX endpoint** tested only with short paths; the 108-byte limit was not exercised. Named pipe is the default.
-- **Keepalive, `MaxSessions` and reconnect** were exercised against the in-process test SSH server only, not a real remote sshd.
-- **Permissions (0700/0600)** are asserted only on Unix; not executed on Windows.
-- **No CI**, no published release binaries.
-- `up` on an already-healthy daemon does not restart it when flags change (see Troubleshooting).
+**Verified in this release** (Windows 11, Go 1.27.5, Docker CLI 29.2.1): 70 tests + 1 benchmark green, `go vet` clean, `govulncheck` reports no vulnerabilities, cross-builds for `linux/amd64` and `darwin/arm64`, and the real Docker CLI talking to the endpoint through the in-process SSH test server over both the default named pipe and an opt-in unix socket.
+
+**Not verified or not implemented — read before relying on it:**
+
+| Gap | What it means today |
+| --- | --- |
+| End-to-end performance unmeasured | No reachable SSH host was available on the build machine. Only the in-process Go benchmark exists (≈0.22–0.25 ms per stream open, noisy VM); the speed table above is **targets**. Run `scripts/bench.ps1 <host>` / `scripts/bench.sh <host>` against a real host before quoting any speedup. |
+| Real remote sshd untested | Keepalive, reconnect, `MaxSessions` throttling and rootless Docker were exercised against the in-process test SSH server only, not a real `sshd`. |
+| `-race` not run | The build host has no cgo/gcc toolchain. |
+| Linux/macOS not executed | Those targets are cross-compiled and vetted only. Unix `0700`/`0600` permission assertions are skipped on Windows. |
+| ssh config host-key options not read | `StrictHostKeyChecking` and `UserKnownHostsFile` from `~/.ssh/config` are ignored; dockhop checks `--known-hosts` strictly (see [docs/security.md](docs/security.md)). |
+| Windows AF_UNIX path limit | The 108-byte path limit was not exercised; the named pipe is the default and the only endpoint verified with the real Docker CLI on Windows. |
+| Corrupt `daemon.json` | `status` and `down` exit 1 and leave the file in place; delete it manually (see Troubleshooting). |
+| `up` on a healthy daemon | Does not restart it when flags change (`down` then `up`). It re-prints the accepted-host-key line if a key was accepted earlier in that daemon's lifetime. |
+| No ProxyJump / ProxyCommand | Fatally rejected at `up`; put a tunnel in front instead. |
+| No password or keyboard-interactive auth | No passphrase prompts either — encrypted keys must be loaded in ssh-agent. |
+| One host per state directory | No profiles or multi-host config; use `--state-dir` for a second host. |
+| No CI, no release binaries | Install with `go install` or build from source. |
 
 ## Documentation
 

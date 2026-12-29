@@ -38,9 +38,9 @@ func TestControlReservationOnlyPathPrefix(t *testing.T) {
 		c := env.dial()
 		io.WriteString(c, req)
 		c.SetReadDeadline(time.Now().Add(3 * time.Second))
-		out, _ := io.ReadAll(c)
-		if !strings.Contains(string(out), "200 OK") {
-			t.Errorf("request %q: response = %q, want forwarded 200", req, out)
+		resp, rerr := readHTTPResponseRaw(bufio.NewReader(c))
+		if rerr != nil || resp.code != 200 {
+			t.Errorf("request %q: response = %+v err=%v, want forwarded 200", req, resp, rerr)
 		}
 		select {
 		case got := <-remoteGot:
@@ -102,9 +102,9 @@ func TestOversizedRequestLineHandled(t *testing.T) {
 		c := env.dial()
 		io.WriteString(c, line+"Host: docker\r\n\r\n")
 		c.SetReadDeadline(time.Now().Add(3 * time.Second))
-		out, _ := io.ReadAll(c)
-		if !strings.Contains(string(out), "200 OK") {
-			t.Errorf("oversized line response = %q, want remote 200 (not a local control answer)", out)
+		resp, rerr := readHTTPResponseRaw(bufio.NewReader(c))
+		if rerr != nil || resp.code != 200 {
+			t.Errorf("oversized line response = %+v err=%v, want remote 200 (not a local control answer)", resp, rerr)
 		}
 		select {
 		case n := <-remoteGot:
