@@ -100,7 +100,12 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 json_escape() {
-    printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+    # Valid JSON string content: collapse CR/LF/TAB to spaces, drop any other
+    # control characters, then escape backslash and double quote.
+    printf '%s' "$1" \
+        | tr '\015\012\011' '   ' \
+        | tr -d '[:cntrl:]' \
+        | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
 }
 
 # stats_json FILE FAILED [SKIPPED]: nearest-rank percentiles of the sample
