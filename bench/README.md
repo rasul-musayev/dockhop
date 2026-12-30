@@ -106,6 +106,14 @@ run is the one embedded in the JSON (`stress_ps1`).
   names) in `$RIG_CONTAINER`, waits for the kill, starts the clock, then starts
   `/usr/sbin/sshd` 300 ms later in the background while polling `docker ps`
   every 100 ms. The 300 ms outage is included in both columns.
+- Clock-step guard: `scripts/stress.sh` timings use the wall clock
+  (`date +%s%3N`), which can step backwards when the host NTP-corrects (seen on
+  GitHub-hosted runners). A sample with a negative interval is never recorded:
+  that iteration is dropped and retried, and drops are counted in each
+  section's `skipped` field and the top-level `clock_skips`. `scripts/stress.ps1`
+  times with `Stopwatch` (monotonic), so it has no such guard. `STRESS_N` sets
+  the default sample count for `stress.sh` when `[count]` is omitted (an
+  explicit argument wins).
 
 ## Reproduce
 

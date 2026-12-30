@@ -99,6 +99,7 @@ jobs:
         env:
           STRESS_N: "20"
           DOCKHOP_BIN: ./dockhop
+          RIG_CONTAINER: dockhop-remote
         run: bash scripts/stress.sh dockhop-remote
         continue-on-error: false
       - name: Tear down remote rig
