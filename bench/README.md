@@ -3,6 +3,15 @@
 Everything here is measured output, not targets. The committed result for the
 first real-host run is [`results/2026-12-29-local-rig.json`](results/2026-12-29-local-rig.json).
 
+A later GitHub Actions run (ubuntu-latest, `real-sshd` job, loopback
+`docker:dind` rig, `STRESS_N=20`, Linux client) is kept in
+[`results/2026-12-30-ci-linux.json`](results/2026-12-30-ci-linux.json): sequential
+`docker ps` p50 145 vs 22 ms, 20-parallel median 358 vs 177 ms, `docker run
+busybox true` p50 529 vs 165 ms, 5 MB stream p50 580 vs 222 ms, reconnect
+426 (1 attempt) vs 537 ms (4 attempts), `docker context ls` p50 parity (11 ms).
+Reconnect timing varies run to run on the shared runner (an earlier CI run:
+1459 ms dockhop vs 573 ms ssh).
+
 ## Environment (important when reading the numbers)
 
 | | |

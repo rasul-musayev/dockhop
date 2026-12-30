@@ -1,0 +1,17 @@
+{
+  "tool": "stress.sh",
+  "date_utc": "2026-12-30T10:14:38Z",
+  "os": "Linux 7.0.0-1021-aws",
+  "client": "29.4.2",
+  "remote": "dockhop-remote (docker server 29.10.2)",
+  "dockhop": "dockhop dev linux/amd64",
+  "count": 20,
+  "parallel_jobs": 20,
+  "clock_skips": 4,
+  "sequential_docker_ps": {"ssh": {"n":20,"failed":0,"skipped":2,"min_ms":37,"p50_ms":145,"p90_ms":146,"p99_ms":990,"max_ms":990}, "dockhop": {"n":20,"failed":0,"skipped":0,"min_ms":20,"p50_ms":22,"p90_ms":23,"p99_ms":23,"max_ms":23}},
+  "parallel_docker_ps": {"ssh": {"jobs":20,"rounds_ms":[358,644,28],"median_ms":358,"warmup_ms":359,"failed":0,"of":60,"skipped":0}, "dockhop": {"jobs":20,"rounds_ms":[175,182,177],"median_ms":177,"warmup_ms":183,"failed":0,"of":60,"skipped":0}},
+  "run_true_x10": {"ssh": {"n":10,"failed":0,"skipped":0,"min_ms":521,"p50_ms":529,"p90_ms":543,"p99_ms":564,"max_ms":564}, "dockhop": {"n":10,"failed":0,"skipped":2,"min_ms":157,"p50_ms":165,"p90_ms":524,"p99_ms":665,"max_ms":665}},
+  "stream_5mb": {"ssh": {"n":3,"failed":0,"skipped":0,"min_ms":578,"p50_ms":580,"p90_ms":585,"p99_ms":585,"max_ms":585,"bytes_expected":5000000,"mb_per_s":[8.2,8.2,8.2]}, "dockhop": {"n":3,"failed":0,"skipped":0,"min_ms":215,"p50_ms":222,"p90_ms":228,"p99_ms":228,"max_ms":228,"bytes_expected":5000000,"mb_per_s":[21.5,20.9,22.2]}},
+  "reconnect": {"dockhop": {"recovered":true,"ms":426,"attempts":1,"skipped":0,"first_error":""}, "ssh": {"recovered":true,"ms":537,"attempts":4,"skipped":0,"first_error":"error during connect: Get \"http://docker.example.com/v1.54/containers/json\": command [ssh -o ConnectTimeout=30 -T -- dockhop-remote docker system dial-stdio] has exited with exit status 255, make sure the URL is valid, and Docker 18.09 or later is installed on the remote host: stderr=Connection closed by 127.0.0.1 port 2222 "}},
+  "context_ls": {"ssh":{"n":10,"failed":0,"skipped":0,"min_ms":10,"p50_ms":11,"p90_ms":11,"p99_ms":12,"max_ms":12},"dockhop":{"n":10,"failed":0,"skipped":0,"min_ms":9,"p50_ms":11,"p90_ms":11,"p99_ms":11,"max_ms":11}}
+}
