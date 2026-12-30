@@ -26,6 +26,12 @@ func (a netAddr) String() string  { return string(a) }
 // tried describes every source examined and why it was skipped; it is used in
 // the "no auth succeeded" error message.
 func authMethods(cfg Config) (methods []ssh.AuthMethod, tried []string, err error) {
+	// All public keys (agent and identity files) go into ONE publickey auth
+	// method. x/crypto marks the method name "publickey" as tried after the
+	// first method of that type fails, so a second ssh.PublicKeys(...) entry
+	// would never be attempted; on macOS an always-present but empty agent
+	// socket would otherwise shadow every identity file.
+	var agentSigners func() []ssh.Signer
 	sock := cfg.AgentSock
 	if sock == "" {
 		sock = defaultAgentSock()
@@ -39,7 +45,14 @@ func authMethods(cfg Config) (methods []ssh.AuthMethod, tried []string, err erro
 		} else {
 			// The agent connection lives for the process lifetime.
 			ag := agent.NewClient(conn)
-			methods = append(methods, ssh.PublicKeysCallback(ag.Signers))
+			agentSigners = func() []ssh.Signer {
+				signers, aerr := ag.Signers()
+				if aerr != nil {
+					// A broken agent must not block the identity files.
+					return nil
+				}
+				return signers
+			}
 			tried = append(tried, fmt.Sprintf("agent %s", sock))
 		}
 	}
@@ -48,6 +61,7 @@ func authMethods(cfg Config) (methods []ssh.AuthMethod, tried []string, err erro
 	if cfg.Identity != "" {
 		files = []string{cfg.Identity}
 	}
+	var fileSigners []ssh.Signer
 	seen := map[string]bool{}
 	for _, f := range files {
 		f = expandHome(f)
@@ -70,12 +84,19 @@ func authMethods(cfg Config) (methods []ssh.AuthMethod, tried []string, err erro
 			tried = append(tried, fmt.Sprintf("key %s: %v", f, perr))
 			continue
 		}
-		methods = append(methods, ssh.PublicKeys(signer))
+		fileSigners = append(fileSigners, signer)
 		tried = append(tried, fmt.Sprintf("key %s", f))
 	}
-	if len(methods) == 0 {
+	if agentSigners == nil && len(fileSigners) == 0 {
 		return nil, tried, fmt.Errorf("%w: no usable auth methods (publickey only): %s", ErrFatal, strings.Join(tried, "; "))
 	}
+	methods = append(methods, ssh.PublicKeysCallback(func() ([]ssh.Signer, error) {
+		var signers []ssh.Signer
+		if agentSigners != nil {
+			signers = append(signers, agentSigners()...)
+		}
+		return append(signers, fileSigners...), nil
+	}))
 	return methods, tried, nil
 }
 

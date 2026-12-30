@@ -6,13 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
 // processImagePath returns the executable path (or, failing that, the comm
-// name) of pid on platforms with /proc.
+// name) of pid: from /proc on Linux, from ps(1) on macOS. Without it
+// SameExecutable cannot tell a recycled pid from a dockhop daemon.
 func processImagePath(pid int) (string, error) {
 	if runtime.GOOS == "linux" {
 		if p, err := os.Readlink(fmt.Sprintf("/proc/%d/exe", pid)); err == nil {
@@ -20,6 +23,15 @@ func processImagePath(pid int) (string, error) {
 		}
 		if b, err := os.ReadFile(fmt.Sprintf("/proc/%d/comm", pid)); err == nil {
 			return strings.TrimSpace(string(b)), nil
+		}
+	}
+	if runtime.GOOS == "darwin" {
+		out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "comm=").Output()
+		if err != nil {
+			return "", fmt.Errorf("ps %d: %w", pid, err)
+		}
+		if p := strings.TrimSpace(string(out)); p != "" {
+			return p, nil
 		}
 	}
 	return "", errors.New("process image unavailable")

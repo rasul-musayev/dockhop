@@ -423,6 +423,54 @@ func TestAgentAuth(t *testing.T) {
 	}
 }
 
+// TestEmptyAgentDoesNotShadowIdentityFile guards the macOS case: an
+// always-present agent socket with no keys must not consume the single
+// "publickey" auth attempt, and the identity file must still authenticate.
+func TestEmptyAgentDoesNotShadowIdentityFile(t *testing.T) {
+	env := newEnv(t)
+	sock := filepath.Join(env.dir, "empty-agent.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatalf("listen empty agent: %v", err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				for {
+					typ, _, err := readAgentMsg(c)
+					if err != nil {
+						return
+					}
+					if typ != 11 { // only SSH_AGENTC_REQUEST_IDENTITIES
+						return
+					}
+					var buf bytes.Buffer
+					binary.Write(&buf, binary.BigEndian, uint32(0))
+					if err := writeAgentMsg(c, 12, buf.Bytes()); err != nil {
+						return
+					}
+				}
+			}(conn)
+		}
+	}()
+	cfg := env.cfg()
+	cfg.AgentSock = sock
+	c := env.client(cfg)
+	defer c.Close()
+	if err := c.Connect(ctxT(t)); err != nil {
+		t.Fatalf("Connect with empty agent + identity file: %v", err)
+	}
+	if resp := ping(t, c); resp.Body != "OK" {
+		t.Fatalf("ping = %+v", resp)
+	}
+}
+
 func waitDisconnected(t *testing.T, c *Client) Status {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
