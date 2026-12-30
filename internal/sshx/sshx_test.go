@@ -428,7 +428,14 @@ func TestAgentAuth(t *testing.T) {
 // "publickey" auth attempt, and the identity file must still authenticate.
 func TestEmptyAgentDoesNotShadowIdentityFile(t *testing.T) {
 	env := newEnv(t)
-	sock := filepath.Join(env.dir, "empty-agent.sock")
+	// Short socket path: macOS sun_path is limited to 104 bytes and t.TempDir()
+	// embeds the (long) test name.
+	short, err := os.MkdirTemp("", "dh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(short) })
+	sock := filepath.Join(short, "agent.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatalf("listen empty agent: %v", err)
